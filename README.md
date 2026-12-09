@@ -1,5 +1,14 @@
 # SlushAI 2.0
 
+![SlushAI turntable](preview/slushai-turntable-20261209.gif)
+
+![SlushAI output preview: original human model, then detail/texture stage panel](preview/slushai-output-preview-20261209.png)
+
+![SlushAI components](preview/slushai-components-20261209.png)
+
+**Picture to model, CPU only: 369,058 verts / 738,112 tris, watertight, 4096 texture, 72s core chain.**
+SlushView (views only, separate repo): https://github.com/GareBear99/SlushView
+
 Printara-class pipeline for SlushAI, built 2026-12-06 from
 `~/workspace/printara-pipeline-research-2026-12-06.md`. Not Blender.
 Old SlushAI = TripoSR single-image draft (~12.8k verts, vertex colour, blobby).
@@ -139,14 +148,68 @@ python3 tests/test_pipeline.py && python3 tests/test_multiview.py
 - 5M triangles ≠ 5M detail; default Print Ready is 2M.
 - Open TRELLIS.2/Hunyuan 2.1 ≠ hosted Hunyuan 3.6/Meshy 7.5 8K instantly.
 
-## Output preview (2026-12-09)
-![Slush output preview: original human model, then detail/texture stage panel](preview/output-preview.png)
+## SlushView — linked repo, kept updated always
 
-![SlushAI first release components: cleanup, SlushView, back direction, TripoSR guide, feather injection, NCO topology, smooth + detail, texture](preview/slushai-first-release-components.png)
+**Repo: [github.com/GareBear99/SlushView](https://github.com/GareBear99/SlushView)**
+— SlushAI's own multi-view synthesis model, in its own repo.
+SlushAI 2.0 is the whole pipeline; SlushView is the view model
+inside it. One front reference in, 8 consistent azimuth views out
+(every 45°, exact right 90 / back 180 / left 270) plus normal
+maps, on CPU — our architecture, our training data only, our
+weights, commercial-clean (no CC-BY-NC Zero123++ weights, no
+territory-excluded licence, no external dataset). In this
+pipeline SlushView produces **only the views** (evidence for
+sides/back); mesh, back direction, smoothing, TripoSR guide,
+feather injection, NCO topology, detail and texture are the
+separate SlushAI stages listed below.
+
+Current local model: **SlushView-Human-96** (`slushview/`,
+`slushview-human-96/`, `SLUSHVIEW.md`,
+`SLUSHVIEW-HUMAN-AUDIT-2026-12-09.md`) — base-24 UNet CNN,
+1.89M params, native 96px, held-out colour PSNR 19.69,
+back-180 18.68, silhouette IoU 0.525; views 2.9 s in the
+72 s CPU core chain. Honest limit: pale/washed, side views
+front-ish, normals not reconstruction-grade yet.
+
+**Update rule (Gary, 2026-12-09): the SlushView repo is kept
+updated always, same as this repo.** Every SlushView change
+(code, weights, training, audit, preview, speeds/stats) updates
+both repos together — SlushView gets its own README/status,
+SlushAI links it here — and the push is verified on the remote
+before it is called live. Sync checklist + pending state:
+`SLUSHVIEW-REPO-UPDATE.md`. Pushed and released 2026-12-09: SlushAI v2.0.0 and SlushView v1.0.0-human-96, previews at the top of both READMEs.
+
+## Output preview (2026-12-09)
+![SlushAI output preview](preview/slushai-output-preview-20261209.png)
+
+![SlushAI components](preview/slushai-components-20261209.png)
 
 369,058 verts / 738,112 tris, watertight, 4096 texture, CPU only.
 Core chain 72 s (views 2.9 s, mesh 4.0 s, feather 15.9 s).
 Full speeds, stats, stage panel and honest limits: `OUTPUT-PREVIEW.md`.
+
+### What was used in this output beyond SlushView (specific)
+SlushView-Human-96 produced **only** the 8 azimuth colour+normal
+views (2.9 s). Everything else in the preview was separate code:
+1. **Cleanup** (`slushai2/cleanup.py`) — front picture framing/silhouette.
+2. **CPU voxel mesh** (`slushai2/cpu_pipeline.py`) — envelope/visual-hull/fused
+   watertight mesh from the views; no generator.
+3. **Back direction** (`slushai2/back_direction.py`) — theorized hair/spine/
+   shoulder-blade/glute/calf feather components; back pink 0.0196 → 0.0.
+4. **Smooth second pass** (`make_smooth_second_pass.py`) — Taubin ×30 at
+   coarse level, bilateral colour smoothing, roughness 0.0247 → 0.0186.
+5. **TripoSR CPU guide** (`slushai2/triposr_guide.py`, mc192) — independent
+   shape/dimension guide only, colours hallucinated, never the product.
+6. **Fused feather injection** (`slushai2/feather.py`, `slushai2/inject.py`,
+   `slushai2/controller.py`) — ratio `r` under minor driving intelligence,
+   detail retention 0.979 vs 0.000 uniform.
+7. **NCO dense topology** (`slushai2/nco.py`, `nco_topology.py`, `nco_dense.py`)
+   — 5,120 ownership / 20,480 witnesses, R=0, INV=0, P97/UFU addressing.
+8. **Detail + texture** (`make_detail_texture.py`) — procedural detail,
+   delight + projected front texture, theorized back, 4096 PBR bake.
+9. **Export** — watertight one-shell GLB/OBJ/STL, 369,058 verts / 738,112 tris.
+**Not used in this output:** Zero123++, TRELLIS.2, Hunyuan, Wonder3D, Meshy,
+Printara, Blender, or any GPU. Those are contract/future stages only.
 
 ### Pipeline components (what each stage is for)
 Staged and inspectable — a bad stage is rejected, never polished:
