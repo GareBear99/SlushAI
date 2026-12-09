@@ -1,304 +1,167 @@
-# SlushAI 3D Modeller
+# SlushAI 2.0
 
-**Transform images into 3D models instantly** - A production-ready, local alternative to Meshy AI
+Printara-class pipeline for SlushAI, built 2026-12-06 from
+`~/workspace/printara-pipeline-research-2026-12-06.md`. Not Blender.
+Old SlushAI = TripoSR single-image draft (~12.8k verts, vertex colour, blobby).
+2.0 = cleanup → multi-view → modern generator → dense remesh → separate
+texture pass → print-prep, behind Draft / Print Ready presets.
 
-[![Status](https://img.shields.io/badge/status-production--ready-green)]() [![License](https://img.shields.io/badge/license-MIT-blue)]() [![Python](https://img.shields.io/badge/python-3.8%2B-blue)]()
+## Pipeline
+1. **Reference cleanup** (`cleanup.py`) — background removal by corner-colour
+   distance, subject framing, white composite. Fixes the Nov 12
+   background-inversion failure (subject deleted, background kept).
+2. **Auto multi-view sides** (`multiview.py`, `MULTIVIEW.md`) — front =
+   cleaned reference; left/right/back synthesized LOCAL-FIRST
+   (view cache by reference hash -> local CPU env -> pool GPU
+   fallback; `local_multiview.py`, `LOCAL-ENV-2026-12-07.md`).
+   Zero123++ v1.2 weights CC-BY-NC non-commercial gate;
+   Wonder3D MIT commercial route. Or uploaded real photos.
+   Per-view provenance + source in manifest, minor-controller
+   consistency check holds on conflict. Hunyuan3D-2mv consumes
+   labeled views; official TRELLIS.2 is single-image (front +
+   inject guide). Push-to-start: `cli views ref.png`.
+3. **Generators** (`generators.py`) — TRELLIS.2-4B primary (MIT, ~24GB VRAM,
+   PBR GLB), Hunyuan3D-2.1 specialist (Tencent Community License check:
+   EU/UK/Korea excluded), TripoSR draft/guide. TripoSR now runs **locally
+   on CPU** (`triposr_guide.py` + `triposr_worker.py`, `TRIPOSR-GUIDE.md`):
+   cached stabilityai/TripoSR weights + vendor source + torch venv are
+   auto-discovered, marching cubes via skimage (no torchmcubes build),
+   Y-up vertex-colour guide OBJ out. TRELLIS/Hunyuan adapters invoke runner
+   commands from env (`SLUSHAI_TRELLIS_CMD` / `SLUSHAI_HUNYUAN_CMD`;
+   `SLUSHAI_TRIPOSR_CMD` still overrides the local guide) and raise honestly
+   when no GPU runner is configured — no faked output. GPU rule unchanged:
+   only when worker lanes full, cold spin-up server-side.
+4. **NCO instant dense topology** (`nco.py`, canonical path,
+   `NCO-DENSE.md`) — one stage, two engines behind one CLI, same
+   accounting either way: pinch repair, residual/retention with
+   5,120 ownership groups x 4 modular witnesses = 20,480, closure
+   R=0/INV=0, then densify, then P97 vertex addressing
+   (291x7,021, `(door*37+lane*13) mod 97`). Engine `adaptive`
+   (`nco_topology.py`, residual-adaptive conforming subdivision +
+   Taubin + parent-surface projection) for coarse CPU/voxel meshes;
+   engine `guide` (`nco_dense.py`, uniform Loop/Warren beta, exact
+   4x levels) for smooth learned guides (TripoSR/strong). `--mode
+   auto` = adaptive. Tiers: Draft 300k, print_dense 850k (below
+   Printara Print Ready, named honestly), Print Ready 2M, Max 5M;
+   adaptive lands on target, guide lands log-closest (can undershoot
+   ~2x). Seconds-to-minutes on CPU, watertight one shell.
+5. **Texture pass** (`texture.py`) — separate 2K/4K/8K tier bake;
+   projection bake now, TRELLIS/Hunyuan PBR paint supersedes with runner.
+6. **Print-prep** (`printprep.py`) — mm height scaling, hollow resin
+   estimate + drain holes, support tilt/island manifest, multi-colour
+   filament quantization (≤16), OBJ + binary STL export.
 
----
-
-## 🎯 What Is This?
-
-SlushAI 3D Modeller is a powerful, self-hosted web application that converts images into high-quality 3D models. Think Meshy AI, but running on your own hardware with full control.
-
-### ✨ Key Features
-
-**🎨 Core Capabilities:**
-- **Image to 3D**: Upload any image and get a full 3D model in 2-3 minutes
-- **High Quality**: 200K+ vertices with TripoSR backend (better than basic "2.5D plaques")
-- **Real-time Preview**: Interactive 3D viewer with rotation, zoom, materials
-- **Screenshot Gallery**: Save and manage your 3D model screenshots
-
-**👥 User Management:**
-- **Google OAuth**: Secure sign-in with Google accounts
-- **Badge System**: Progress from Newcomer → Creator → Artist → Master → Legend
-- **Weekly Quotas**: Free plan (10/week), Standard (40/week), Pro (120/week)
-- **Quick Refills**: $1 adds 10 models instantly (max 10/week)
-
-**⚡ Performance:**
-- **Concurrent Processing**: 2-3 workers handle multiple users simultaneously
-- **Adaptive Scaling**: Automatically scales up under load (960-1440 models/day capacity)
-- **Smart Queue**: Shows position, estimated wait time
-- **Maintenance Mode**: Graceful degradation when overloaded
-
-**🔒 Security & Reliability:**
-- **Rate Limiting**: 1 request/2s per user on API endpoints
-- **Authentication**: Login required for all operations
-- **IP Hashing**: GDPR-compliant analytics
-- **Session Management**: Secure 30-day sessions
-
-**💳 Monetization Ready:**
-- **Subscription Plans**: Free, Standard ($3.47/week), Pro ($7.89/week)
-- **Yearly Discounts**: 60% off annual plans
-- **One-time Purchases**: $1 refills for emergency boosts
-- **Stripe Integration**: Payment processing ready (needs API keys)
-
----
-
-## 📚 Documentation
-
-**👉 [Complete Documentation Hub](docs/INDEX.md)** - Start here!
-
-The documentation hub has everything explained simply:
-- **For Beginners**: Installation, setup, usage guides
-- **For Developers**: API reference, architecture, database schema
-- **For AI Agents**: Maintenance and modification guides
-
-### Quick Links
-
-| Guide | Purpose | Difficulty |
-|-------|---------|------------|
-| [docs/INDEX.md](docs/INDEX.md) | **Documentation hub with API reference** | ⭐ All levels |
-| [docs/AUTH_SETUP.md](docs/AUTH_SETUP.md) | Google OAuth setup (step-by-step) | ⭐⭐ Beginner |
-| [docs/ADVANCED_FEATURES.md](docs/ADVANCED_FEATURES.md) | Badge rewards, rate limiting, maintenance | ⭐⭐⭐⭐ Advanced |
-| [docs/CONCURRENT_PROCESSING.md](docs/CONCURRENT_PROCESSING.md) | Task queue and worker scaling | ⭐⭐⭐ Technical |
-| [docs/API_USAGE.md](docs/API_USAGE.md) | API endpoints for integrations | ⭐⭐⭐ Developer |
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Python 3.8 or higher
-- 8GB+ RAM recommended
-- Google Cloud account (for OAuth - free)
-
-### Installation
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/yourusername/AI3DModeller.git
-cd AI3DModeller
-
-# 2. Create virtual environment
-python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Install TripoSR backend (recommended)
-bash scripts/install_triposr.sh
-
-# 5. Set up Google OAuth (follow docs/AUTH_SETUP.md)
-cp .env.example .env
-# Edit .env with your Google OAuth credentials
-
-# 6. Run the server
-python viewer/app.py
-
-# 7. Open browser
-open http://localhost:5000
+## Inject ratio + minor driving intelligence
+TripoSR is injected as guide/draft into the strong path at a tunable
+ratio (`inject.py`), governed by a minor controller (`controller.py`)
+that senses quality signals, self-checks, holds instead of guessing,
+and records every decision. Full design: `INJECT-RATIO.md`.
+```
+python3 -m slushai2.cli run ref.png --out out --mesh strong.obj \
+    --guide triposr-draft.obj --inject-ratio auto   # or 0.4, or none
+python3 -m slushai2.cli sweep triposr-draft.obj strong.obj
+python3 tests/test_inject.py
 ```
 
-### First Generation
-
-1. Sign in with Google
-2. Upload an image
-3. Select "TripoSR (High Quality)" backend
-4. Click "Generate 3D Model"
-5. Wait 2-3 minutes
-6. View your 3D model!
-
----
-
-## 🏗️ Architecture
-
-### Pipeline (Two-Stage)
-
-**Stage 1 - Geometry Generation:**
-- Input: Single image
-- Process: TripoSR reconstructs 3D geometry
-- Output: Base mesh (OBJ/GLB format)
-- Quality: 200K+ vertices, full volumetric 3D
-
-**Stage 2 - Refinement (Optional):**
-- Input: Base mesh + prompts
-- Process: Texture generation/UV mapping
-- Output: Textured model with materials
-
-### Backends (Pluggable)
-
-**Geometry:**
-- **TripoSR** (Recommended): CPU-friendly, high quality, 2-3 min
-- **InstantMesh** (GPU): Fast but requires GPU
-- **One-2-3-45** (Classic): Older, stable option
-- **Procedural** (Fallback): Quick cube for testing
-
-**Texture:**
-- **TEXTure**: Text-guided texture generation
-- **Blender**: Projection-based texturing
-
----
-
-## 💰 Pricing Plans
-
-Visit `/pricing` in the app to see interactive pricing page.
-
-| Plan | Price | Models/Week | Best For |
-|------|-------|-------------|----------|
-| **Free** | $0 | 10 | Trying the app, casual users |
-| **Standard** | $3.47/week or $72/year | 40 | Regular creators, hobbyists |
-| **Pro** | $7.89/week or $164/year | 120 | Power users, professionals |
-| **Refill** | $1 one-time | +10 models | Emergency boost |
-
-**Yearly savings:** 60% off (Standard saves $108/year, Pro saves $246/year)
-
----
-
-## 🎮 Usage
-
-### Web Interface
-
-```bash
-# Start server
-python viewer/app.py
-
-# Visit http://localhost:5000
-# Sign in with Google
-# Upload image and generate!
+## Injection feathering
+The ratio is a weight field, not a scalar: surface-projected
+targets, confidence maps (distance/normal/view/detail), harmonic
+displacement diffusion and detail restore locally (`feather.py`,
+fused default, measured vs uniform in `FEATHER-PIPELINES.md`);
+stage/timestep/azimuth schedule contract (`inject-schedule.json`,
+schema slush-feather/1) for the GPU runner. `--inject-feather
+auto|uniform|fused|frequency|...`, sweep `--methods uniform,fused`.
 ```
 
-### CLI (Advanced)
-
-```bash
-# Generate with TripoSR
-python -m src.ai3d.cli pipeline \
-  --image assets/example.jpg \
-  --backend triposr \
-  --outdir outputs/
-
-# Check output
-ls outputs/
-# example_preview.obj  # Preview model
-# example_refined.obj  # Refined model (if texture enabled)
+## CPU pipeline (no GPU generator)
+Picture → SlushView-Human-96 8 views (96px weights are the
+default when present — same base-24 arch as the 64px weights,
+verified drop-in; `--weights`/`--model-px` override) → CPU voxel mesh variants
+(envelope / visual-hull / fused, method of
+`make_cpu_mesh_correct_human.py`) → fused feather inject
+(`feather.py`; guide = TripoSR OBJ via `--guide-obj`/`$SLUSH_TRIPOSR_OBJ`
+if present, else the envelope variant; strong = depth-inflated `full`
+variant, `--strong fused|hull` also available) →
+`model.obj`/`model.stl`/`model.glb` (vertex colours) +
+`turntable.gif` + `panel.png` + `report.json` with timings, feather
+weights/displacement, silhouette IoUs and honest-quality notes.
+Views run under `.venv-sv` (torch), mesh under system python (scipy);
+`--views-dir` skips view synthesis. Silhouette-envelope quality, not
+generator quality: thin prior-shaped depth, hallucinated back.
+```
+python3 -m slushai2.cpu_pipeline picture.png --out out
+python3 -m slushai2.cli cpu picture.png --out out --ratio 0.35
+python3 tests/test_cpu_pipeline.py
 ```
 
----
+### Canonical NCO dense topology (`nco.py`, `NCO-DENSE.md`)
+The CPU mesh densifies through the canonical stage in `adaptive`
+mode (residual/retention, 5120/20480 closure, conforming adaptive
+subdivision, Taubin, parent-surface projection, P97 addressing);
+a smooth TripoSR/strong guide uses `guide` mode (uniform Loop+P97).
+Final proof `proof/final-20261209/`: correct-human front → views96
+→ CPU mesh (46,132 tris, fused feather with TripoSR mc192 guide)
+→ print_dense 854,504 tris watertight one-shell, R=0/INV=0, P97
+0 collisions, panel + turntable + `FINAL-REPORT.md` with the honest
+Printara gap (850k < 2-5M, no texture pass, dense tris are not
+learned detail, back hallucinated). Reproduce:
+`python3 make_final_proof.py`.
+```
+python3 -m slushai2.cli nco proof/final-20261209/model.obj --out out-nco --mode adaptive --tier print_dense
+python3 -m slushai2.cli nco proof/triposr-guide/guide-mc192.obj --out out-guide --mode guide --tier print_ready
+python3 -m slushai2.cpu_pipeline picture.png --out out --nco-topology   # -> out/nco/
+python3 tests/test_nco_canonical.py && python3 tests/test_nco_topology.py && python3 tests/test_nco_dense.py
+```
 
-## 📊 System Requirements
+## Use
+```
+python3 -m slushai2.cli status
+python3 -m slushai2.cli guide-status          # TripoSR CPU weights/code/venv probe
+python3 -m slushai2.cli guide ref.png --out guide.obj --mc-resolution 192
+python3 -m slushai2.cli nco model.obj --out nco-out --mode auto --tier print_dense  # canonical dense
+python3 -m slushai2.cli cpu picture.png --out out --guide-obj proof/triposr-guide/guide-mc192.obj --nco-topology
+python3 -m slushai2.cli run ref.png --out out --preset print_ready --height-mm 75
+python3 -m slushai2.cli run ref.png --out out --mesh raw.obj   # spike/compare path
+python3 -m slushai2.cli views ref.png --out views-out  # local cache/CPU, pool fallback
+python3 -m slushai2.cli views-status
+python3 -m slushai2.cli run ref.png --out out --multiview synthesize
+python3 -m slushai2.cli run ref.png --out out --view-left l.png --view-right r.png --view-back b.png
+python3 tests/test_pipeline.py && python3 tests/test_multiview.py
+```
 
-### Minimum
-- **CPU**: 4 cores
-- **RAM**: 8GB
-- **Storage**: 10GB free
-- **OS**: macOS, Linux, Windows (WSL)
+## Honest limits
+- No TRELLIS.2/Hunyuan weights or 24GB GPU on this VM / Intel Mac: quality
+  tier needs GPU runner (Colab burst per existing rule). Pipeline, cleanup,
+  remesh, texture bake, print-prep and presets are built and proof-tested
+  end-to-end with an external mesh; generator quality itself is not yet
+  measured here. Next: spike same reference through TripoSR vs TRELLIS.2,
+  measure faces/watertight/texture/time/VRAM, matcap+PBR side-by-side.
+- 5M triangles ≠ 5M detail; default Print Ready is 2M.
+- Open TRELLIS.2/Hunyuan 2.1 ≠ hosted Hunyuan 3.6/Meshy 7.5 8K instantly.
 
-### Recommended
-- **CPU**: 8+ cores
-- **RAM**: 16GB+
-- **Storage**: 50GB+ (for model caching)
-- **GPU**: Optional (for faster backends)
+## Output preview (2026-12-09)
+![Slush output preview: original human model, then detail/texture stage panel](preview/output-preview.png)
 
-### Capacity
-- **2 workers**: 960 models/day (1-2K users)
-- **3 workers**: 1,440 models/day (under heavy load)
-- **Rate limit**: 1 API call/2s per user
+![SlushAI first release components: cleanup, SlushView, back direction, TripoSR guide, feather injection, NCO topology, smooth + detail, texture](preview/slushai-first-release-components.png)
 
----
+369,058 verts / 738,112 tris, watertight, 4096 texture, CPU only.
+Core chain 72 s (views 2.9 s, mesh 4.0 s, feather 15.9 s).
+Full speeds, stats, stage panel and honest limits: `OUTPUT-PREVIEW.md`.
 
-## 🛠️ Tech Stack
-
-**Backend:**
-- Python 3.8+
-- Flask (web framework)
-- Flask-SocketIO (real-time updates)
-- Flask-Login (authentication)
-- Flask-Limiter (rate limiting)
-- SQLite (databases)
-
-**Frontend:**
-- Vanilla JavaScript
-- Three.js (3D rendering)
-- Socket.IO (WebSocket)
-- Custom CSS (6 themes)
-
-**AI/ML:**
-- TripoSR (geometry generation)
-- PyTorch (ML framework)
-- PIL/Pillow (image processing)
-
-**Authentication:**
-- Google OAuth 2.0
-- Authlib (OAuth library)
-
-**Payments (Ready):**
-- Stripe integration (needs API keys)
-
----
-
-## 🎯 Roadmap
-
-### ✅ Completed
-- [x] Core 3D generation pipeline
-- [x] Web interface with real-time preview
-- [x] Google OAuth authentication
-- [x] User accounts and quotas
-- [x] Badge progression system
-- [x] Concurrent processing (2-3 workers)
-- [x] Rate limiting
-- [x] Maintenance mode
-- [x] Pricing page
-- [x] Quick refills ($1 add-ons)
-- [x] Comprehensive documentation
-
-### 🚧 In Progress
-- [ ] Stripe payment integration (needs API keys)
-- [ ] Currency conversion (optional)
-- [ ] Webhook handling for payments
-
-### 🔮 Future
-- [ ] Multi-image input (like Meshy)
-- [ ] Animation generation
-- [ ] Advanced texture controls
-- [ ] GPU acceleration options
-- [ ] Export to Unity/Unreal Engine
-- [ ] API for external integrations
-
----
-
-## 🤝 Contributing
-
-Contributions welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
-See [docs/AI_AGENT_GUIDE.md](docs/AI_AGENT_GUIDE.md) for development guidelines.
-
----
-
-## 📄 License
-
-MIT License - See LICENSE file for details
-
----
-
-## 🙏 Acknowledgments
-
-- **TripoSR** by Stability AI and Tripo AI
-- **Three.js** for 3D rendering
-- **Flask** community
-- Inspired by **Meshy AI**
-
----
-
-## 📞 Support
-
-- **Documentation**: [docs/INDEX.md](docs/INDEX.md)
-- **Issues**: GitHub Issues
-- **Email**: (Configure in .env)
-
----
-
-**Made with ❤️ by the SlushAI Team**
+### Pipeline components (what each stage is for)
+Staged and inspectable — a bad stage is rejected, never polished:
+cleanup (known front/silhouette) → SlushView-Human-96 (our CPU
+multi-view evidence for sides/back) → CPU voxel mesh (blocky real 3D)
+→ back direction (theorized back, never both-faces-front; pink
+0.0196 → 0.0) → smooth second pass (ridges removed at coarse level)
+→ TripoSR CPU guide (independent shape/dimension evidence, never the
+product) → fused feather injection at ratio `r` under the minor
+driving intelligence (guide dimensions locked, detail retained 0.979
+vs 0.000 uniform) → NCO dense topology (5,120 ownership / 20,480
+witnesses, R=0, INV=0, UFU unbounded addressing; print tiers to 5M)
+→ detail + separate texture pass (delight + projected front,
+theorized back, 4096 PBR bake) → export/print-prep (watertight
+one-shell GLB/OBJ/STL) → strong-generator finish (123++/TRELLIS
+learned detail under the `slush-feather/1` schedule, GPU burst only,
+contract ready, not yet run). Full explanation per component:
+`OUTPUT-PREVIEW.md`.
