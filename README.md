@@ -1,5 +1,28 @@
 # SlushAI 2.0
 
+## v2.1.0 — original-quality route + framed donors + proper texture (2026-12-09)
+
+![SlushAI v2.1 stages](preview/slushai-v21-stages-20261209.gif)
+
+![SlushAI v2.1 complete panel](preview/slushai-v21-complete-panel-20261209.png)
+
+![Original-quality human](preview/slushai-v21-original-quality-human-20261209.png)
+
+Original SlushAI properties restored: real background removal (rembg,
+foreground 0.85, grey composite), TripoSR mc320 direct, image-guided
+smooth displacement (mesh never smoothed after detail), dark directional
+matcap. Framed head (71,438 verts) and torso (89,070 verts) donors via
+the same route, feather-transferred region/front gated, back exactly
+0 vertices moved, back pink 0.0. Proper texture: exact-photo front
+projection, theorized back, hallucinated vertex colour discarded,
+4096 basecolor/normal/roughness. Complete model: 100,440 verts /
+200,880 tris, watertight manifold, GLB verified. Speed: 124s complete
+stage on CPU. Honest limits: proportions TripoSR-thickened, face
+geometry framed-donor relief not Printara-clean, back theorized.
+SlushView remains separate (views only):
+https://github.com/GareBear99/SlushView
+
+
 ![SlushAI turntable](preview/slushai-turntable-20261209.gif)
 
 ![SlushAI output preview: original human model, then detail/texture stage panel](preview/slushai-output-preview-20261209.png)
@@ -228,3 +251,20 @@ one-shell GLB/OBJ/STL) → strong-generator finish (123++/TRELLIS
 learned detail under the `slush-feather/1` schedule, GPU burst only,
 contract ready, not yet run). Full explanation per component:
 `OUTPUT-PREVIEW.md`.
+
+## Detail restore (2026-12-09) — original geometric detail back
+
+![Detail restore stages](preview/slushai-detail-restore-20261209.gif)
+
+![Horror face regression, untextured](preview/slushai-horror-regression-20261209.png)
+
+Original TripoSR extraction restored as detail donor at **mc256**
+(skimage marching cubes, foreground 0.85, 2048 bake — not mc512 stall,
+not mc192 starved). Horror face regression: **128,049 verts**,
+eye/teeth/stitches as untextured geometry, matching the original
+~75k-vert relief class. Human donor mc256: 14,310 verts (mc192:
+8,018). Donor detail feather-transferred into the corrected
+369,058-vert body behind the back-direction gate (back vertices moved:
+0 of 200,893), front roughness 2.4x, no smoothing after detail.
+Full stages/stats/limits: `DETAIL-RESTORE-2026-12-09.md`, proof in
+`proof/detail-restore-20261209/`.
